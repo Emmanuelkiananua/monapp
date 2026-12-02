@@ -1,0 +1,264 @@
+{% extends 'layout.twig' %}
+
+{% block title %}Equipe {{ team.name }}{% endblock %}
+
+{% block content %}
+    <h1>Equipe : {{ team.name }}</h1>
+    <p><a href="{{ url('/teams') }}">Retour aux equipes</a></p>
+
+    <style>
+        .team-dual-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px;
+            align-items: start;
+        }
+
+        .team-column {
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 16px;
+        }
+
+        .team-filter-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .team-filter-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .team-filter-checkbox {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border: 1px solid #ccc;
+            background: #f8f8f8;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            user-select: none;
+        }
+
+        .team-list-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .team-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border: 1px solid #e5e5e5;
+            border-radius: 4px;
+        }
+
+        .team-item-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .team-item-meta {
+            font-size: 0.875rem;
+            opacity: 0.8;
+        }
+
+        .team-item-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .inline {
+            display: inline;
+        }
+
+        @media (max-width: 768px) {
+            .team-dual-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+
+    <div class="team-dual-list">
+        {# A GAUCHE : Liste des utilisateurs disponibles #}
+        <div class="team-column" data-panel="available-users">
+            <h2>Utilisateurs disponibles</h2>
+
+            <div class="team-filter-bar">
+                <input
+                    type="search"
+                    id="filter-available-users"
+                    placeholder="Filtrer un utilisateur..."
+                    aria-label="Filtrer les utilisateurs disponibles"
+                >
+                <div id="filter-checkboxes-available-users" class="team-filter-checkboxes">
+                    {% set available_jobs = [] %}
+                    {% for user in users %}
+                        {% if user.job and user.job not in available_jobs %}
+                            {% set available_jobs = available_jobs|merge([user.job]) %}
+                        {% endif %}
+                    {% endfor %}
+                    {% for job in available_jobs %}
+                        <label class="team-filter-checkbox">
+                            <input
+                                type="checkbox"
+                                class="team-job-checkbox"
+                                value="{{ job|lower }}"
+                            >
+                            <span>{{ job }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if users is empty %}
+                <p>Tous les utilisateurs sont deja dans cette equipe.</p>
+            {% else %}
+                <div id="available-users-list" class="team-list-container">
+                    {% for user in users %}
+                        <div
+                            class="team-item"
+                            data-filter-item
+                            data-job="{{ (user.job ?? '')|lower }}"
+                            data-search="{{ (user.username ~ ' ' ~ user.email ~ ' ' ~ (user.role ?? '') ~ ' ' ~ (user.job ?? ''))|lower }}"
+                        >
+                            <div class="team-item-info">
+                                <strong>{{ user.username }}</strong>
+                                <span class="team-item-meta">{{ user.email }}</span>
+                                {% if user.role or user.job %}
+                                    <span class="team-item-meta">
+                                        {{ user.role ?? '-' }} — {{ user.job ?? '-' }}
+                                    </span>
+                                {% endif %}
+                            </div>
+
+                            <div class="team-item-actions">
+                                <form class="inline" method="post" action="{{ url('/teams/' ~ team.id ~ '/members') }}">
+                                    {{ csrf_field() }}
+                                    <input type="hidden" name="user_id" value="{{ user.id }}">
+                                    <button type="submit">Ajouter</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        {# A DROITE : Liste des utilisateurs dans l'équipe #}
+        <div class="team-column" data-panel="team-members">
+            <h2>Membres de l'equipe</h2>
+
+            <div class="team-filter-bar">
+                <input
+                    type="search"
+                    id="filter-team-members"
+                    placeholder="Filtrer un membre..."
+                    aria-label="Filtrer les membres de l'equipe"
+                >
+                <div id="filter-checkboxes-team-members" class="team-filter-checkboxes">
+                    {% set member_jobs = [] %}
+                    {% for member in members %}
+                        {% if member.job and member.job not in member_jobs %}
+                            {% set member_jobs = member_jobs|merge([member.job]) %}
+                        {% endif %}
+                    {% endfor %}
+                    {% for job in member_jobs %}
+                        <label class="team-filter-checkbox">
+                            <input
+                                type="checkbox"
+                                class="team-job-checkbox"
+                                value="{{ job|lower }}"
+                            >
+                            <span>{{ job }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if members is empty %}
+                <p>Aucun membre dans cette equipe.</p>
+            {% else %}
+                <div id="team-members-list" class="team-list-container">
+                    {% for member in members %}
+                        <div
+                            class="team-item"
+                            data-filter-item
+                            data-job="{{ (member.job ?? '')|lower }}"
+                            data-search="{{ (member.username ~ ' ' ~ member.email ~ ' ' ~ (member.role ?? '') ~ ' ' ~ (member.job ?? ''))|lower }}"
+                        >
+                            <div class="team-item-info">
+                                <strong>#{{ member.id }} — {{ member.username }}</strong>
+                                <span class="team-item-meta">{{ member.email }}</span>
+                                <span class="team-item-meta">
+                                    Role : {{ member.role ?? '-' }} | Metier : {{ member.job ?? '-' }}
+                                </span>
+                            </div>
+
+                            <div class="team-item-actions">
+                                <form class="inline" method="post" action="{{ url('/teams/' ~ team.id ~ '/members/' ~ member.id ~ '/delete') }}">
+                                    {{ csrf_field() }}
+                                    <button type="submit">Retirer</button>
+                                </form>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        function bindListFilter(inputId, checkboxesId, containerId) {
+            const input = document.getElementById(inputId);
+            const checkboxesWrap = document.getElementById(checkboxesId);
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            function getSelectedJobs() {
+                if (!checkboxesWrap) return [];
+                return Array.from(checkboxesWrap.querySelectorAll('input[type="checkbox"]:checked'))
+                    .map((cb) => cb.value.toLowerCase());
+            }
+
+            function applyFilters() {
+                const query = input ? input.value.trim().toLowerCase() : '';
+                const selectedJobs = getSelectedJobs();
+                const items = container.querySelectorAll('[data-filter-item]');
+
+                items.forEach((item) => {
+                    const haystack = item.getAttribute('data-search') || '';
+                    const job = (item.getAttribute('data-job') || '').toLowerCase();
+
+                    const matchesQuery = !query || haystack.includes(query);
+                    const matchesJob = selectedJobs.length === 0 || selectedJobs.includes(job);
+
+                    item.style.display = matchesQuery && matchesJob ? '' : 'none';
+                });
+            }
+
+            if (input) {
+                input.addEventListener('input', applyFilters);
+            }
+
+            if (checkboxesWrap) {
+                checkboxesWrap.addEventListener('change', applyFilters);
+            }
+        }
+
+        bindListFilter('filter-available-users', 'filter-checkboxes-available-users', 'available-users-list');
+        bindListFilter('filter-team-members', 'filter-checkboxes-team-members', 'team-members-list');
+    </script>
+{% endblock %}
